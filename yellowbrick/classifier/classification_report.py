@@ -243,7 +243,7 @@ class ClassificationReport(ClassificationScoreVisualizer):
 
         # Fetch the grid labels from the classes in correct order; set ticks.
         xticklabels = self._displayed_scores
-        yticklabels = labels[::-1]
+        yticklabels = labels
         
         yticks = np.arange(len(labels)) + 0.5
         xticks = np.arange(len(self._displayed_scores)) + 0.5

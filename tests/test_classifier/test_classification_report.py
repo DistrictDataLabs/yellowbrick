@@ -37,7 +37,7 @@ from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split as tts
 from sklearn.linear_model import LassoCV, LogisticRegression
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import MinMaxScaler, LabelEncoder
 
 try:
     import pandas as pd
@@ -432,3 +432,30 @@ class TestClassificationReport(VisualTestCase):
                                    classes=["vacant", "occupied"],
                                    show=False)
         self.assert_images_similar(oz, tol=15)
+
+    def test_label_encoder_class_order(self):
+        """
+        Test that y-axis class labels match row order when using LabelEncoder
+        """
+        X, y_idx = make_classification(
+            n_samples=60, n_classes=3, n_informative=4, random_state=42
+        )
+        raw_labels = np.array(["apple", "banana", "cherry"])[y_idx]
+        encoder = LabelEncoder().fit(raw_labels)
+        y = encoder.transform(raw_labels)
+
+        viz = ClassificationReport(
+            LogisticRegression(random_state=42),
+            classes=encoder.classes_,
+            support=True,
+            force_model=True,
+        )
+        viz.fit(X, y)
+        viz.score(X, y)
+
+        yticklabels = [tick.get_text() for tick in viz.ax.get_yticklabels()]
+        assert yticklabels == list(encoder.classes_)
+
+        viz.finalize()
+        yticklabels_final = [tick.get_text() for tick in viz.ax.get_yticklabels()]
+        assert yticklabels_final == list(encoder.classes_)
