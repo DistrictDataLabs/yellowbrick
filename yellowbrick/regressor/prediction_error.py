@@ -18,6 +18,8 @@ Comparison of the predicted vs. actual values for regression problems
 ## Imports
 ##########################################################################
 
+import numpy as np
+
 from yellowbrick.style.palettes import LINE_COLOR
 from yellowbrick.exceptions import YellowbrickValueError
 from yellowbrick.bestfit import draw_best_fit, draw_identity_line
@@ -199,6 +201,13 @@ class PredictionError(RegressionScoreVisualizer):
             score_label = "$R^2$"
 
         label = "{} $ = {:0.3f}$".format(score_label, self.score_)
+
+        y = np.asarray(y)
+        y_pred = np.asarray(y_pred)
+        if y.ndim == 2 and y.shape[1] == 1:
+            y = y.ravel()
+        if y_pred.ndim == 2 and y_pred.shape[1] == 1:
+            y_pred = y_pred.ravel()
 
         self.ax.scatter(
             y, y_pred, c=self.colors["point"], alpha=self.alpha, label=label
