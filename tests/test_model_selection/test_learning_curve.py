@@ -290,3 +290,10 @@ class TestLearningCurve(VisualTestCase):
 
         oz = learning_curve(model, X, y, cv=cv, scoring='f1_weighted', train_sizes=sizes, n_jobs=4, random_state=42)
         self.assert_images_similar(oz, tol=2.0)
+
+    def test_repr(self):
+        """
+        Test that LearningCurve repr does not fail with default train_sizes
+        """
+        oz = LearningCurve(GaussianNB())
+        assert "LearningCurve" in repr(oz)
