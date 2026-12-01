@@ -28,11 +28,13 @@ from yellowbrick.datasets import load_occupancy
 from tests.base import IS_WINDOWS_OR_CONDA, VisualTestCase
 from .test_rocauc import FakeClassifier
 
+from unittest.mock import patch
+
 from sklearn.svm import LinearSVC, SVC
 from sklearn.naive_bayes import GaussianNB
 from sklearn.datasets import make_regression
 from sklearn.tree import DecisionTreeClassifier
-from sklearn.linear_model import RidgeClassifier
+from sklearn.linear_model import LogisticRegression, RidgeClassifier
 from sklearn.model_selection import train_test_split as tts
 from sklearn.ensemble import RandomForestClassifier, AdaBoostClassifier
 from sklearn.pipeline import Pipeline
@@ -584,3 +586,42 @@ class TestPrecisionRecallCurve(VisualTestCase):
                      classes=["unoccupied", "occupied"],
                      show=False)
         self.assert_images_similar(oz, tol=5.5)
+
+    def test_multiclass_with_fitted(self):
+        """
+        Test that PrecisionRecallCurve handles already-fitted multiclass classifiers
+        """
+        X_train = self.multiclass.X.train
+        y_train = self.multiclass.y.train
+        X_test = self.multiclass.X.test
+        y_test = self.multiclass.y.test
+
+        model = LogisticRegression(max_iter=500, random_state=42).fit(X_train, y_train)
+
+        with patch.object(model, "fit") as mockfit:
+            oz = PrecisionRecallCurve(model, is_fitted=True, force_model=True)
+            oz.fit(X_train, y_train)
+            s = oz.score(X_test, y_test)
+            mockfit.assert_not_called()
+
+        assert 0.0 <= s <= 1.0
+        assert oz.target_type_ == MULTICLASS
+        assert isinstance(oz.score_, dict)
+        assert oz.score_[MICRO] == s
+
+        with patch.object(model, "fit") as mockfit:
+            oz_auto = PrecisionRecallCurve(model, is_fitted="auto", force_model=True)
+            oz_auto.fit(X_train, y_train)
+            s_auto = oz_auto.score(X_test, y_test)
+            mockfit.assert_not_called()
+
+        assert s_auto == pytest.approx(s)
+
+        oz_unfitted = PrecisionRecallCurve(
+            LogisticRegression(max_iter=500, random_state=42), force_model=True
+        )
+        oz_unfitted.fit(X_train, y_train)
+        s_unfitted = oz_unfitted.score(X_test, y_test)
+        assert 0.0 <= s_unfitted <= 1.0
+        assert oz_unfitted._wrapped is oz_unfitted.estimator
+        assert hasattr(oz_unfitted.estimator, "estimators_")

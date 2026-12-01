@@ -26,6 +26,7 @@ from sklearn.utils.multiclass import type_of_target
 from sklearn.metrics import average_precision_score
 from sklearn.metrics import precision_recall_curve as sk_precision_recall_curve
 
+from yellowbrick.utils import check_fitted
 from yellowbrick.style.colors import resolve_colors
 from yellowbrick.exceptions import YellowbrickWarning
 from yellowbrick.exceptions import ModelError, NotFitted
@@ -266,12 +267,21 @@ class PrecisionRecallCurve(ClassificationScoreVisualizer):
         # The target determines what kind of estimator is fit
         ttype = type_of_target(y)
         self._target_labels = np.unique(y)
+        self._wrapped_ovr = False
         if ttype.startswith(MULTICLASS):
             self.target_type_ = MULTICLASS
-            self.estimator = OneVsRestClassifier(self.estimator)
+            if not check_fitted(self.estimator, is_fitted_by=self.is_fitted):
+                self.estimator = OneVsRestClassifier(self.estimator)
+                self._wrapped = self.estimator
+                self._wrapped_ovr = True
 
-            # Use label_binarize to create multi-label output for OneVsRestClassifier
-            Y = label_binarize(y, classes=self._target_labels)
+                # Use label_binarize to create multi-label output for
+                # OneVsRestClassifier
+                Y = label_binarize(y, classes=self._target_labels)
+            else:
+                if hasattr(self.estimator, "classes_"):
+                    self._target_labels = self.estimator.classes_
+                Y = y
         elif ttype.startswith(BINARY):
             # Different variable is used here to prevent transformation
             Y = y
@@ -304,14 +314,17 @@ class PrecisionRecallCurve(ClassificationScoreVisualizer):
         if not hasattr(self, "target_type_"):
             raise NotFitted.from_estimator(self, "score")
 
-        # Must perform label binarization before calling super
-        if self.target_type_ == MULTICLASS:
-            # Use label_binarize to create multi-label output for OneVsRestClassifier
-            y = label_binarize(y, classes=self._target_labels)
-
-        # Call super to check if fitted and to compute classes_
+        # Must perform label binarization before calling super when wrapped in OVR
         # Note that self.score_ computed in super will be overridden below
-        super(PrecisionRecallCurve, self).score(X, y)
+        if self.target_type_ == MULTICLASS:
+            if getattr(self, "_wrapped_ovr", False):
+                y = label_binarize(y, classes=self._target_labels)
+                super(PrecisionRecallCurve, self).score(X, y)
+            else:
+                super(PrecisionRecallCurve, self).score(X, y)
+                y = label_binarize(y, classes=self._target_labels)
+        else:
+            super(PrecisionRecallCurve, self).score(X, y)
 
         # Compute the prediction/threshold scores
         y_scores = self._get_y_scores(X)
