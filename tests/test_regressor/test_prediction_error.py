@@ -341,3 +341,24 @@ class TestPredictionError(VisualTestCase):
         oz = prediction_error(model, X_train, y_train, X_test, y_test)
         oz.finalize()
         self.assert_images_similar(oz, tol=2.0)
+
+    def test_single_column_2d_predictions(self):
+        """
+        Test PredictionError when predictions or targets have shape (n, 1)
+        """
+        y_train_2d = self.data.y.train.reshape(-1, 1)
+        y_test_2d = self.data.y.test.reshape(-1, 1)
+
+        viz = PredictionError(LinearRegression(), force_model=True)
+        viz.fit(self.data.X.train, y_train_2d)
+        score = viz.score(self.data.X.test, y_test_2d)
+        viz.finalize()
+
+        assert score == pytest.approx(0.9999983124154965)
+
+        viz_1d_y = PredictionError(LinearRegression(), force_model=True)
+        viz_1d_y.fit(self.data.X.train, y_train_2d)
+        score_1d_y = viz_1d_y.score(self.data.X.test, self.data.y.test)
+        viz_1d_y.finalize()
+
+        assert score_1d_y == pytest.approx(0.9999983124154965)
